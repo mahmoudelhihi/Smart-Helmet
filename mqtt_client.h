@@ -1,0 +1,83 @@
+#pragma once
+
+#include <Arduino.h>
+#include <WiFi.h>
+#include <PubSubClient.h>
+#include "config.h"
+
+// 
+static WiFiClient   wifiClient;
+static PubSubClient mqttClient(wifiClient);
+
+// 
+bool connectWiFi() {
+  Serial.printf("[WiFi] Connecting to %s", WIFI_SSID);
+  WiFi.mode(WIFI_STA);
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+
+  unsigned long start = millis();
+  while (WiFi.status() != WL_CONNECTED) {
+    if (millis() - start > WIFI_TIMEOUT_MS) {
+      Serial.println("\n[WiFi] Connection timeout.");
+      return false;
+    }
+    delay(250);
+    Serial.print(".");
+  }
+
+  Serial.printf("\n[WiFi] Connected. IP: %s  RSSI: %d dBm\n",
+                WiFi.localIP().toString().c_str(), WiFi.RSSI());
+  return true;
+}
+
+// 
+bool connectMQTT() {
+  mqttClient.setServer(MQTT_BROKER, MQTT_PORT);
+  mqttClient.setBufferSize(1024);  // enough for our ~320 byte payload
+
+  Serial.printf("[MQTT] Connecting to %s:%d as %s",
+                MQTT_BROKER, MQTT_PORT, MQTT_CLIENT_ID);
+
+  unsigned long start = millis();
+  while (!mqttClient.connected()) {
+    if (millis() - start > MQTT_TIMEOUT_MS) {
+      Serial.printf("\n[MQTT] Connection failed. State: %d\n",
+                    mqttClient.state());
+      return false;
+    }
+    if (mqttClient.connect(MQTT_CLIENT_ID)) {
+      Serial.println("\n[MQTT] Connected.");
+      return true;
+    }
+    delay(250);
+    Serial.print(".");
+  }
+  return true;
+}
+
+// 
+bool publishMeasurement(const String &payload) {
+  if (!mqttClient.connected()) {
+    Serial.println("[MQTT] Not connected, cannot publish.");
+    return false;
+  }
+
+  // QoS 1 via retained = false, but PubSubClient only supports QoS 0/1
+  // Use publish with retain=false, QoS=1 equivalent behavior
+  bool ok = mqttClient.publish(
+    MQTT_TOPIC,
+    (const uint8_t*)payload.c_str(),
+    payload.length(),
+    false   // not retained
+  );
+
+  if (ok) {
+    Serial.printf("[MQTT] Published %d bytes to %s\n",
+                  payload.length(), MQTT_TOPIC);
+  } else {
+    Serial.println("[MQTT] Publish failed.");
+  }
+
+  mqttClient.loop();  // allow ACK processing
+  return ok;
+}

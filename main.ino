@@ -1,0 +1,86 @@
+/*
+ *  Smart Helmet Embedded System
+ *  Main Firmware — ESP32 DevKit v1
+ *  Version : 1.0.0
+ */
+
+#include "config.h"
+#include "sensors.h"
+#include "payload.h"
+#include "mqtt_client.h"
+#include "alerts.h"
+#include "offline.h"
+
+//  RTC memory : survives deep sleep
+RTC_DATA_ATTR int    bootCount      = 0;
+RTC_DATA_ATTR long   uptimeSeconds  = 0;
+
+// 
+void setup() {
+  Serial.begin(115200);
+  delay(200);
+
+  bootCount++;
+  uptimeSeconds += SLEEP_DURATION_SEC;
+
+  Serial.printf("\n╔══════════════════════════════╗\n");
+  Serial.printf("║  Firmware v1.0.0              ║\n");
+  Serial.printf("║  Boot #%d | Uptime: %lds      \n", bootCount, uptimeSeconds);
+  Serial.printf("╚══════════════════════════════╝\n\n");
+
+  //  1. Init peripherals 
+  alertsInit();       // GPIO buzzer + LEDs
+  sensorsInit();      // I2C (MPU6050), 1-Wire (DHT22), UART2 (GPS)
+  offlineInit();      // SPIFFS
+
+  //  2. Read all sensors 
+  SensorData data = readAllSensors();
+  data.uptime_s    = uptimeSeconds;
+  data.boot_count  = bootCount;
+
+  //  3. Evaluate thresholds → local alert 
+  AlertLevel level = evaluateThresholds(data);
+  triggerLocalAlert(level);  // buzzer + LED, non-blocking
+
+  //  4. Build JSON payload 
+  String jsonPayload = buildPayload(data, level);
+  Serial.println("[PAYLOAD] " + jsonPayload);
+
+  //  5. Connect WiFi + MQTT and send ─
+  if (connectWiFi()) {
+    int rssi = WiFi.RSSI();
+    // Inject RSSI into payload
+    jsonPayload = injectRSSI(jsonPayload, rssi);
+
+    if (connectMQTT()) {
+      // Send any buffered offline measurements first
+      flushOfflineBuffer();
+      // Send current measurement
+      publishMeasurement(jsonPayload);
+      Serial.println("[MQTT] Published successfully.");
+    } else {
+      Serial.println("[OFFLINE] MQTT failed → buffering to SPIFFS.");
+      saveToOfflineBuffer(jsonPayload);
+    }
+    WiFi.disconnect(true);
+  } else {
+    Serial.println("[OFFLINE] WiFi failed → buffering to SPIFFS.");
+    saveToOfflineBuffer(jsonPayload);
+  }
+
+  //  6. Deep sleep 
+  alertsOff();  // ensure buzzer/LED are off before sleep
+                // (critical alerts keep LED on via GPIO hold)
+
+  Serial.printf("[SLEEP] Going to deep sleep for %d seconds...\n\n",
+                SLEEP_DURATION_SEC);
+  Serial.flush();
+
+  esp_sleep_enable_timer_wakeup((uint64_t)SLEEP_DURATION_SEC * 1000000ULL);
+  esp_deep_sleep_start();
+}
+
+// 
+void loop() {
+  // Never reached — ESP32 restarts after deep sleep wakeup
+}
