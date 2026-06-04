@@ -8,6 +8,7 @@
 // 
 static WiFiClient   wifiClient;
 static PubSubClient mqttClient(wifiClient);
+wifiClient.setInsecure();
 
 // 
 bool connectWiFi() {
@@ -45,7 +46,7 @@ bool connectMQTT() {
                     mqttClient.state());
       return false;
     }
-    if (mqttClient.connect(MQTT_CLIENT_ID)) {
+    if (mqttClient.connect(MQTT_CLIENT_ID, MQTT_USERNAME, MQTT_PASSWORD)) {
       Serial.println("\n[MQTT] Connected.");
       return true;
     }
