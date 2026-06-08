@@ -20,11 +20,11 @@ struct SensorData {
   // DHT22 
   float   temperature_c    = -999;
   float   humidity_pct     = -999;
-  float   heat_index_c     = -999;
+  // float   heat_index_c     = -999;
   bool    dht_valid        = false;
 
   // MQ-135 
-  int     gas_raw_adc      = 0;
+  // int     gas_raw_adc      = 0;
   float   gas_ppm          = 0;
   String  gas_level        = "UNKNOWN";
   bool    mq135_valid      = false;
@@ -66,35 +66,44 @@ RTC_DATA_ATTR long   _freeFallTime     = 0;
 
 // 
 void sensorsInit() {
-  Serial.println("[SENSORS] Initializing...");
-
+  if (mode == MODE_DEV) {
+    Serial.println("[SENSORS] Initializing...");
+  }
   // DHT22
   dht.begin();
-  Serial.println("[DHT22] Ready on GPIO" + String(PIN_DHT22));
+  if (mode == MODE_DEV) {
+    Serial.println("[DHT22] Ready on GPIO" + String(PIN_DHT22));
+  }
 
   // MPU-6050 via I2C
   Wire.begin(PIN_MPU_SDA, PIN_MPU_SCL);
   mpu.initialize();
   if (mpu.testConnection()) {
-    Serial.println("[MPU6050] Connected at 0x68");
+    if (mode == MODE_DEV) {
+      Serial.println("[MPU6050] Connected at 0x68");
+    }
   } else {
-    Serial.println("[MPU6050] ERROR: Not found on I2C bus!");
+    if (mode == MODE_DEV) {
+      Serial.println("[MPU6050] ERROR: Not found on I2C bus!");
+    }
   }
 
   // NEO-6M GPS via UART2
   gpsSerial.begin(GPS_BAUD, SERIAL_8N1, PIN_GPS_RX, PIN_GPS_TX);
-  Serial.println("[NEO-6M] UART2 started at " + String(GPS_BAUD) + " baud");
+  if (mode == MODE_DEV) {
+    Serial.println("[NEO-6M] UART2 started at " + String(GPS_BAUD) + " baud");
 
-  Serial.println("[SENSORS] Init complete.\n");
+    Serial.println("[SENSORS] Init complete.\n");
+  }
 }
 
-// DHT22 — Temperature and humidity
+// DHT22  Temperature and humidity
 void readDHT22(SensorData &d) {
   float h = dht.readHumidity();
   float t = dht.readTemperature();
 
   if (isnan(h) || isnan(t)) {
-    Serial.println("[DHT22] Read failed — NaN returned");
+    Serial.println("[DHT22] Read failed  NaN returned");
     d.dht_valid = false;
     return;
   }
@@ -104,10 +113,12 @@ void readDHT22(SensorData &d) {
   // d.heat_index_c  = dht.computeHeatIndex(t, h, false);
   d.dht_valid     = true;
 
-  Serial.printf("[DHT22] Temp: %.1f°C  Humidity: %.1f%% ", t, h);
+  if (mode == MODE_DEV) {
+    Serial.printf("[DHT22] Temp: %.1f°C  Humidity: %.1f%% ", t, h);
+  }
 }
 
-// MQ-135 — Gas / air quality
+// MQ-135  Gas / air quality
 // Simplified conversion: Rs/R0 curve for NH3/CO2 mix
 // For precise ppm, use MQUnifiedsensor library with full calibration
 float adcToPPM(int rawADC) {
@@ -132,23 +143,27 @@ void readMQ135(SensorData &d) {
     sum += analogRead(PIN_MQ135_ADC);
     delay(10);
   }
-  d.gas_raw_adc = sum / 5;
-  d.gas_ppm     = adcToPPM(d.gas_raw_adc);
+  long raw_adc = sum / 5;
+  d.gas_ppm     = adcToPPM(raw_adc);
   d.mq135_valid = true;
 
   // Classify
-  if      (d.gas_ppm <= 10)                  d.gas_level = "GOOD";
+  if      (d.gas_ppm <= 10)                   d.gas_level = "GOOD";
   else if (d.gas_ppm <= THRESH_GAS_WARNING)   d.gas_level = "MODERATE";
   else if (d.gas_ppm <= THRESH_GAS_ALERT)     d.gas_level = "BAD";
   else                                        d.gas_level = "DANGER";
 
-  Serial.printf("[MQ-135] Raw ADC: %d  PPM: %.1f  Level: %s\n", d.gas_raw_adc, d.gas_ppm, d.gas_level.c_str());
+  if (mode == MODE_DEV) {
+    Serial.printf("[MQ-135] PPM: %.1f  Level: %s\n", d.gas_ppm, d.gas_level.c_str());
+  }
 }
 
-// MPU-6050 — Accelerometer + Gyroscope + Fall detection
+// MPU-6050  Accelerometer + Gyroscope + Fall detection
 void readMPU6050(SensorData &d) {
   if (!mpu.testConnection()) {
-    Serial.println("[MPU6050] Not connected, skipping read.");
+    if (mode == MODE_DEV) {
+      Serial.println("[MPU6050] Not connected, skipping read.");
+    }
     d.mpu_valid = false;
     return;
   }
@@ -157,12 +172,12 @@ void readMPU6050(SensorData &d) {
   mpu.getMotion6(&ax, &ay, &az, &gx, &gy, &gz);
 
   // Convert raw to physical units
-  // Accelerometer: ±2g range → 16384 LSB/g
+  // Accelerometer: ±2g range => 16384 LSB/g
   d.accel_x = ax / 16384.0;
   d.accel_y = ay / 16384.0;
   d.accel_z = az / 16384.0;
 
-  // Gyroscope: ±250°/s range → 131 LSB/(°/s)
+  // Gyroscope: ±250°/s range => 131 LSB/(°/s)
   d.gyro_x  = gx / 131.0;
   d.gyro_y  = gy / 131.0;
   d.gyro_z  = gz / 131.0;
@@ -180,7 +195,9 @@ void readMPU6050(SensorData &d) {
   if (d.accel_magnitude < THRESH_FALL_FREEFALL && !_freeFallFlag) {
     _freeFallFlag = true;
     _freeFallTime = now;
-    Serial.println("[MPU6050] ⚠ FREE-FALL phase detected!");
+    if (mode == MODE_DEV) {
+      Serial.println("[MPU6050] FREE-FALL phase detected!");
+    }
   }
 
   // Phase 2: Impact detected within the time window
@@ -190,9 +207,11 @@ void readMPU6050(SensorData &d) {
         t < THRESH_FALL_WINDOW_MS) {
       d.fall_detected = true;
       _freeFallFlag   = false;
-      Serial.println("[MPU6050]  FALL DETECTED! (impact confirmed)");
+      if (mode == MODE_DEV) {
+        Serial.println("[MPU6050] FALL DETECTED! (impact confirmed)");
+      }
     }
-    // Time window expired — reset flag
+    // Time window expired  reset flag
     else if (t >= THRESH_FALL_WINDOW_MS) {
       _freeFallFlag = false;
     }
@@ -200,14 +219,13 @@ void readMPU6050(SensorData &d) {
 
   d.mpu_valid = true;
 
-  Serial.printf("[MPU6050] Accel: (%.2f, %.2f, %.2f)g  Mag: %.3fg  Fall: %s\n",
-                d.accel_x, d.accel_y, d.accel_z,
-                d.accel_magnitude, d.fall_detected ? "YES" : "no");
-  Serial.printf("[MPU6050] Gyro:  (%.1f, %.1f, %.1f)°/s  Temp: %.1f°C\n",
-                d.gyro_x, d.gyro_y, d.gyro_z, d.mpu_temp_c);
+  if (mode == MODE_DEV) {
+    Serial.printf("[MPU6050] Accel: (%.2f, %.2f, %.2f)g  Mag: %.3fg  Fall: %s\n", d.accel_x, d.accel_y, d.accel_z, d.accel_magnitude, d.fall_detected ? "YES" : "no");
+    Serial.printf("[MPU6050] Gyro:  (%.1f, %.1f, %.1f)°/s  Temp: %.1f°C\n", d.gyro_x, d.gyro_y, d.gyro_z, d.mpu_temp_c);
+  }
 }
 
-// NEO-6M GPS — Location, speed, altitude
+// NEO-6M GPS  Location, speed, altitude
 void readNEO6M(SensorData &d) {
   unsigned long start = millis();
   bool newData = false;
@@ -222,7 +240,9 @@ void readNEO6M(SensorData &d) {
   }
 
   if (!newData) {
-    Serial.println("[NEO-6M] No new NMEA data in timeout window.");
+    if (mode == MODE_DEV) {
+      Serial.println("[NEO-6M] No new NMEA data in timeout window.");
+    }
     d.gps_valid = false;
     return;
   }
@@ -236,19 +256,20 @@ void readNEO6M(SensorData &d) {
     d.altitude_m = gps.altitude.isValid()  ? gps.altitude.meters()  : 0;
     d.speed_kmh  = gps.speed.isValid()     ? gps.speed.kmph()       : 0;
 
-    // Use GPS time as Unix timestamp (approximate — no epoch conversion here)
+    // Use GPS time as Unix timestamp (approximate  no epoch conversion here)
     if (gps.time.isValid() && gps.date.isValid()) {
       d.timestamp = (long)gps.time.hour() * 3600 +
                     (long)gps.time.minute() * 60 +
                     (long)gps.time.second();
     }
 
-    Serial.printf("[NEO-6M] Lat: %.6f  Lng: %.6f  Alt: %.1fm  "
-                  "Speed: %.1fkm/h  Sats: %d\n",
-                  d.latitude, d.longitude, d.altitude_m,
-                  d.speed_kmh, d.satellites);
+    if (mode == MODE_DEV) {
+      Serial.printf("[NEO-6M] Lat: %.6f  Lng: %.6f  Alt: %.1fm Speed: %.1fkm/h  Sats: %d\n", d.latitude, d.longitude, d.altitude_m, d.speed_kmh, d.satellites);
+    }
   } else {
-    Serial.printf("[NEO-6M] Fix invalid — Satellites in view: %d\n", d.satellites);
+    if (mode == MODE_DEV) {
+      Serial.printf("[NEO-6M] Fix invalid Satellites in view: %d\n", d.satellites);
+    }
   }
 }
 
@@ -257,26 +278,32 @@ void readNEO6M(SensorData &d) {
 // 
 void readBattery(SensorData &d) {
   int raw = analogRead(BATT_ADC_PIN);
-  // Voltage divider: Vbatt * (R2 / (R1+R2)) → ESP32 ADC
+  // Voltage divider: Vbatt * (R2 / (R1+R2)) => ESP32 ADC
   float vADC  = (raw / BATT_ADC_MAX) * BATT_VREF;
   float vBatt = vADC * (BATT_R1 + BATT_R2) / BATT_R2;
   // Clamp and map to percentage
   vBatt = constrain(vBatt, BATT_VMIN, BATT_VMAX);
   d.battery_pct = (int)((vBatt - BATT_VMIN) / (BATT_VMAX - BATT_VMIN) * 100.0);
-  Serial.printf("[BATTERY] ADC: %d  Voltage: %.2fV  Level: %d%%\n", raw, vBatt, d.battery_pct);
+  if (mode == MODE_DEV) {
+    Serial.printf("[BATTERY] ADC: %d ,Voltage: %.2fV ,Level: %d%%\n", raw, vBatt, d.battery_pct);
+  }
 }
 
 // 
-// Master read function — calls all sensors
+// Master read function  calls all sensors
 // 
 SensorData readAllSensors() {
-  Serial.println("[SENSORS] Reading all sensors...");
+  if (mode == MODE_DEV) {
+    Serial.println("[SENSORS] Reading all sensors...");
+  }
   SensorData d;
   readDHT22(d);
   readMQ135(d);
   readMPU6050(d);
   readNEO6M(d);
   readBattery(d);
-  Serial.println("[SENSORS] All reads complete.\n");
+  if (mode == MODE_DEV) {
+    Serial.println("[SENSORS] All reads complete.\n");
+  }
   return d;
 }

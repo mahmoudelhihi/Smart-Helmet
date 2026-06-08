@@ -8,26 +8,33 @@
 // 
 static WiFiClient   wifiClient;
 static PubSubClient mqttClient(wifiClient);
-wifiClient.setInsecure();
+// wifiClient.setInsecure();
 
 // 
 bool connectWiFi() {
-  Serial.printf("[WiFi] Connecting to %s", WIFI_SSID);
+  if (mode == MODE_DEV) {
+    Serial.printf("[WiFi] Connecting to %s", WIFI_SSID);
+  }
   WiFi.mode(WIFI_STA);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 
   unsigned long start = millis();
   while (WiFi.status() != WL_CONNECTED) {
     if (millis() - start > WIFI_TIMEOUT_MS) {
-      Serial.println("\n[WiFi] Connection timeout.");
+      if (mode == MODE_DEV) {
+        Serial.println("\n[WiFi] Connection timeout.");
+      }
       return false;
     }
-    delay(250);
-    Serial.print(".");
+    if (mode == MODE_DEV) {
+      delay(250);
+      Serial.print(".");
+    }
   }
 
-  Serial.printf("\n[WiFi] Connected. IP: %s  RSSI: %d dBm\n",
-                WiFi.localIP().toString().c_str(), WiFi.RSSI());
+  if (mode == MODE_DEV) {
+    Serial.printf("\n[WiFi] Connected. IP: %s  RSSI: %d dBm\n", WiFi.localIP().toString().c_str(), WiFi.RSSI());
+  }
   return true;
 }
 
@@ -36,22 +43,29 @@ bool connectMQTT() {
   mqttClient.setServer(MQTT_BROKER, MQTT_PORT);
   mqttClient.setBufferSize(1024);  // enough for our ~320 byte payload
 
-  Serial.printf("[MQTT] Connecting to %s:%d as %s",
-                MQTT_BROKER, MQTT_PORT, MQTT_CLIENT_ID);
+  if (mode == MODE_DEV) {
+    Serial.printf("[MQTT] Connecting to %s:%d as %s", MQTT_BROKER, MQTT_PORT, MQTT_CLIENT_ID);
+  }
 
   unsigned long start = millis();
   while (!mqttClient.connected()) {
     if (millis() - start > MQTT_TIMEOUT_MS) {
-      Serial.printf("\n[MQTT] Connection failed. State: %d\n",
-                    mqttClient.state());
+      if (mode == MODE_DEV) {
+        Serial.printf("\n[MQTT] Connection failed. State: %d\n", mqttClient.state());
+      }
       return false;
     }
     if (mqttClient.connect(MQTT_CLIENT_ID, MQTT_USERNAME, MQTT_PASSWORD)) {
-      Serial.println("\n[MQTT] Connected.");
+      if (mode == MODE_DEV) {
+        Serial.println("\n[MQTT] Connected.");
+      }
       return true;
     }
-    delay(250);
-    Serial.print(".");
+    
+    if (mode == MODE_DEV) {
+      delay(250);
+      Serial.print(".");
+    }
   }
   return true;
 }
@@ -59,7 +73,9 @@ bool connectMQTT() {
 // 
 bool publishMeasurement(const String &payload) {
   if (!mqttClient.connected()) {
-    Serial.println("[MQTT] Not connected, cannot publish.");
+    if (mode == MODE_DEV) {
+      Serial.println("[MQTT] Not connected, cannot publish.");
+    }
     return false;
   }
 
@@ -72,11 +88,12 @@ bool publishMeasurement(const String &payload) {
     false   // not retained
   );
 
-  if (ok) {
-    Serial.printf("[MQTT] Published %d bytes to %s\n",
-                  payload.length(), MQTT_TOPIC);
-  } else {
-    Serial.println("[MQTT] Publish failed.");
+  if (mode == MODE_DEV) {
+    if (ok) {
+      Serial.printf("[MQTT] Published %d bytes to %s\n", payload.length(), MQTT_TOPIC);
+    } else {
+      Serial.println("[MQTT] Publish failed.");
+    }
   }
 
   mqttClient.loop();  // allow ACK processing

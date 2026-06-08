@@ -13,7 +13,7 @@ String buildPayload(const SensorData &d, AlertLevel level) {
 
   //  Identification 
   doc["device_id"]        = d.device_id;
-  doc["worker_id"]        = d.worker_id;
+  // doc["worker_id"]        = d.worker_id;
   doc["firmware_version"] = FIRMWARE_VERSION;
   doc["timestamp"]        = d.timestamp;
   doc["boot_count"]       = d.boot_count;
@@ -24,21 +24,21 @@ String buildPayload(const SensorData &d, AlertLevel level) {
   if (d.dht_valid) {
     doc["temperature_c"] = serialized(String(d.temperature_c, 1));
     doc["humidity_pct"]  = serialized(String(d.humidity_pct,  1));
-    doc["heat_index_c"]  = serialized(String(d.heat_index_c,  1));
+    // doc["heat_index_c"]  = serialized(String(d.heat_index_c,  1));
   } else {
     doc["temperature_c"] = nullptr;
     doc["humidity_pct"]  = nullptr;
-    doc["heat_index_c"]  = nullptr;
+    // doc["heat_index_c"]  = nullptr;
   }
 
   // MQ-135 
   JsonObject aq = doc["air_quality"].to<JsonObject>();
   if (d.mq135_valid) {
-    aq["raw_adc"]       = d.gas_raw_adc;
+    // aq["raw_adc"]       = d.gas_raw_adc;
     aq["ppm"]           = serialized(String(d.gas_ppm, 1));
     aq["quality_level"] = d.gas_level;
   } else {
-    aq["raw_adc"]       = nullptr;
+    // aq["raw_adc"]       = nullptr;
     aq["ppm"]           = nullptr;
     aq["quality_level"] = "UNKNOWN";
   }
