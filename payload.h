@@ -16,9 +16,9 @@ String buildPayload(const SensorData &d, AlertLevel level) {
   // doc["worker_id"]        = d.worker_id;
   doc["firmware_version"] = FIRMWARE_VERSION;
   doc["timestamp"]        = d.timestamp;
-  doc["boot_count"]       = d.boot_count;
+  // doc["boot_count"]       = d.boot_count;
   doc["uptime_s"]         = d.uptime_s;
-  doc["local_alert"]      = alertLevelToString(level);
+  // doc["local_alert"]      = alertLevelToString(level);
 
   //  DHT22 
   if (d.dht_valid) {
@@ -53,10 +53,10 @@ String buildPayload(const SensorData &d, AlertLevel level) {
     motion["gyro_y"]          = serialized(String(d.gyro_y,  2));
     motion["gyro_z"]          = serialized(String(d.gyro_z,  2));
     motion["accel_magnitude"] = serialized(String(d.accel_magnitude, 3));
-    motion["fall_detected"]   = d.fall_detected;
+    // motion["fall_detected"]   = d.fall_detected;
     motion["mpu_temp_c"]      = serialized(String(d.mpu_temp_c, 1));
   } else {
-    motion["fall_detected"]   = false;
+    // motion["fall_detected"]   = false;
     motion["accel_magnitude"] = nullptr;
   }
 
