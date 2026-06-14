@@ -15,8 +15,8 @@ static PubSubClient mqttClient(wifiClient);
 bool connectWiFi() {
   if (mode == MODE_DEV) {
     Serial.printf("[WiFi] Connecting to %s", WIFI_SSID);
-    wifiClient.setInsecure();
   }
+  wifiClient.setInsecure();
   WiFi.mode(WIFI_STA);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 
