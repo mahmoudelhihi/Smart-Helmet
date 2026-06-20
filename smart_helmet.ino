@@ -10,6 +10,7 @@
 #include "mqtt_client.h"
 #include "alerts.h"
 #include "offline.h"
+#include "display.h"
 
 //  RTC memory : survives deep sleep
 RTC_DATA_ATTR int    bootCount      = 0;
@@ -32,6 +33,7 @@ void setup() {
   }
   //  1. Init peripherals 
   alertsInit();       // GPIO buzzer + LEDs
+  displayInit();      // OLED display
   sensorsInit();      // I2C (MPU6050), 1-Wire (DHT22), UART2 (GPS)
   offlineInit();      // SPIFFS
 
@@ -43,6 +45,9 @@ void setup() {
   //  3. Evaluate thresholds => local alert 
   AlertLevel level = evaluateThresholds(data);
   triggerLocalAlert(level);  // buzzer + LED, non-blocking
+  
+  //  Display battery and sensor status on OLED
+  displayBattery(data.battery_pct, data.battery_voltage);
 
   //  4. Build JSON payload 
   String jsonPayload = buildPayload(data, level);
@@ -78,8 +83,9 @@ void setup() {
   }
 
   //  6. Deep sleep 
-  alertsOff();  // ensure buzzer/LED are off before sleep
-                // (critical alerts keep LED on via GPIO hold)
+  alertsOff();   // ensure buzzer/LED are off before sleep
+  displayOff();  // turn off OLED display for power saving
+                 // (critical alerts keep LED on via GPIO hold)
   if (mode == MODE_DEV) {
     Serial.printf("[SLEEP] Going to deep sleep for %d seconds...\n\n", SLEEP_DURATION_SEC);
     Serial.flush();

@@ -50,6 +50,7 @@ struct SensorData {
   bool    gps_valid        = false;
 
   // System 
+  float   battery_voltage  = 0;
   int     battery_pct      = 0;
   int     wifi_rssi        = 0;
 };
@@ -283,6 +284,7 @@ void readBattery(SensorData &d) {
   float vBatt = vADC * (BATT_R1 + BATT_R2) / BATT_R2;
   // Clamp and map to percentage
   vBatt = constrain(vBatt, BATT_VMIN, BATT_VMAX);
+  d.battery_voltage = vBatt;
   d.battery_pct = (int)((vBatt - BATT_VMIN) / (BATT_VMAX - BATT_VMIN) * 100.0);
   if (mode == MODE_DEV) {
     Serial.printf("[BATTERY] ADC: %d ,Voltage: %.2fV ,Level: %d%%\n", raw, vBatt, d.battery_pct);
