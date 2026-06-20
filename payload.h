@@ -20,7 +20,7 @@ String buildPayload(const SensorData &d, AlertLevel level) {
   doc["uptime_s"]         = d.uptime_s;
   // doc["local_alert"]      = alertLevelToString(level);
 
-  //  DHT22 
+  //  DHT11 
   if (d.dht_valid) {
     doc["temperature_c"] = serialized(String(d.temperature_c, 1));
     doc["humidity_pct"]  = serialized(String(d.humidity_pct,  1));

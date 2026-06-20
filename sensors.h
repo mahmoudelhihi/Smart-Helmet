@@ -17,7 +17,7 @@ struct SensorData {
   int     boot_count       = 0;
   long    uptime_s         = 0;
 
-  // DHT22 
+  // DHT11 
   float   temperature_c    = -999;
   float   humidity_pct     = -999;
   // float   heat_index_c     = -999;
@@ -56,7 +56,7 @@ struct SensorData {
 };
 
 // Static instances (initialized once in sensorsInit)
-static DHT           dht(PIN_DHT22, DHT22);
+static DHT           dht(PIN_DHT11, DHT11);
 static MPU6050       mpu;
 static TinyGPSPlus   gps;
 static HardwareSerial gpsSerial(2);  // UART2
@@ -70,10 +70,10 @@ void sensorsInit() {
   if (mode == MODE_DEV) {
     Serial.println("[SENSORS] Initializing...");
   }
-  // DHT22
+  // DHT11
   dht.begin();
   if (mode == MODE_DEV) {
-    Serial.println("[DHT22] Ready on GPIO" + String(PIN_DHT22));
+    Serial.println("[DHT11] Ready on GPIO" + String(PIN_DHT11));
   }
 
   // MPU-6050 via I2C
@@ -98,13 +98,13 @@ void sensorsInit() {
   }
 }
 
-// DHT22  Temperature and humidity
-void readDHT22(SensorData &d) {
+// DHT11  Temperature and humidity
+void readDHT11(SensorData &d) {
   float h = dht.readHumidity();
   float t = dht.readTemperature();
 
   if (isnan(h) || isnan(t)) {
-    Serial.println("[DHT22] Read failed  NaN returned");
+    Serial.println("[DHT11] Read failed  NaN returned");
     d.dht_valid = false;
     return;
   }
@@ -115,7 +115,7 @@ void readDHT22(SensorData &d) {
   d.dht_valid     = true;
 
   if (mode == MODE_DEV) {
-    Serial.printf("[DHT22] Temp: %.1f°C  Humidity: %.1f%% ", t, h);
+    Serial.printf("[DHT11] Temp: %.1f°C  Humidity: %.1f%% ", t, h);
   }
 }
 
@@ -299,7 +299,7 @@ SensorData readAllSensors() {
     Serial.println("[SENSORS] Reading all sensors...");
   }
   SensorData d;
-  readDHT22(d);
+  readDHT11(d);
   readMQ135(d);
   readMPU6050(d);
   readNEO6M(d);

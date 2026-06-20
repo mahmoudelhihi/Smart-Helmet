@@ -30,9 +30,9 @@ void alertsInit() {
 
 // Buzzer helpers
 void beep(int freq, int durationMs, int pauseMs = 0) {
-  ledcWriteTone(BUZZER_CHANNEL, freq);
+  ledcWriteTone(PIN_BUZZER, freq);
   delay(durationMs);
-  ledcWriteTone(BUZZER_CHANNEL, 0);
+  ledcWriteTone(PIN_BUZZER, 0);
   if (pauseMs > 0) delay(pauseMs);
 }
 
@@ -151,15 +151,8 @@ void triggerLocalAlert(AlertLevel level) {
   ledcWrite(PIN_BUZZER, 0);
 
   switch (level) {
-    case LEVEL_OK:
-      // Green LED solid ON
-      digitalWrite(PIN_LED_GREEN, HIGH);
-      break;
-
     case LEVEL_WARNING:
-      // Green LED blink x2, 1 short beep
-      blinkLED(PIN_LED_GREEN, 2, 200, 200);
-      digitalWrite(PIN_LED_GREEN, HIGH);
+      // 1 short beep
       buzzWarning();
       break;
 
@@ -184,7 +177,7 @@ void triggerLocalAlert(AlertLevel level) {
 
 // Turn off all actuators (called before deep sleep)
 void alertsOff() {
-  ledcWrite(BUZZER_CHANNEL, 0);
+  ledcWrite(PIN_BUZZER, 0);
   ledcDetach(PIN_BUZZER);
   // Keep green LED on during sleep to show system is alive
   digitalWrite(PIN_LED_GREEN, HIGH);

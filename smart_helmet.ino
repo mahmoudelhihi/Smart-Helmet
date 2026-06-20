@@ -34,7 +34,7 @@ void setup() {
   //  1. Init peripherals 
   alertsInit();       // GPIO buzzer + LEDs
   displayInit();      // OLED display
-  sensorsInit();      // I2C (MPU6050), 1-Wire (DHT22), UART2 (GPS)
+  sensorsInit();      // I2C (MPU6050), 1-Wire (DHT11), UART2 (GPS)
   offlineInit();      // SPIFFS
 
   //  2. Read all sensors 
