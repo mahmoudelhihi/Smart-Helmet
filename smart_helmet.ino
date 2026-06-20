@@ -23,7 +23,6 @@ void setup() {
     delay(200);
   }
   bootCount++;
-  uptimeSeconds += SLEEP_DURATION_SEC;
 
   if (mode == MODE_DEV) {
     Serial.printf("\n╔══════════════════════════════╗\n");
@@ -37,9 +36,15 @@ void setup() {
   sensorsInit();      // I2C (MPU6050), 1-Wire (DHT11), UART2 (GPS)
   offlineInit();      // SPIFFS
 
+  connectWiFi();
+  connectMQTT();
+}
+
+// 
+void loop() {
   //  2. Read all sensors 
   SensorData data = readAllSensors();
-  data.uptime_s    = uptimeSeconds;
+  data.uptime_s    = millis() / 1000;
   data.boot_count  = bootCount;
 
   //  3. Evaluate thresholds => local alert 
@@ -55,12 +60,12 @@ void setup() {
     Serial.println("[PAYLOAD] " + jsonPayload);
   }
   //  5. Connect WiFi + MQTT and send 
-  if (connectWiFi()) {
+  if (WiFi.status() == WL_CONNECTED) {
     int rssi = WiFi.RSSI();
     // Inject RSSI into payload
     jsonPayload = injectRSSI(jsonPayload, rssi);
 
-    if (connectMQTT()) {
+    if (mqttClient.connected()) {
       // Send any buffered offline measurements first
       flushOfflineBuffer();
       // Send current measurement
@@ -74,27 +79,11 @@ void setup() {
         saveToOfflineBuffer(jsonPayload);
       }
     }
-    WiFi.disconnect(true);
   } else {
     if (mode == MODE_DEV) {
       Serial.println("[OFFLINE] WiFi failed => buffering to SPIFFS.");
     }
     saveToOfflineBuffer(jsonPayload);
   }
-
-  //  6. Deep sleep 
-  alertsOff();   // ensure buzzer/LED are off before sleep
-  displayOff();  // turn off OLED display for power saving
-                 // (critical alerts keep LED on via GPIO hold)
-  if (mode == MODE_DEV) {
-    Serial.printf("[SLEEP] Going to deep sleep for %d seconds...\n\n", SLEEP_DURATION_SEC);
-    Serial.flush();
-  }
-  esp_sleep_enable_timer_wakeup((uint64_t)SLEEP_DURATION_SEC * 1000000ULL);
-  esp_deep_sleep_start();
-}
-
-// 
-void loop() {
-  // Never reached => ESP32 restarts after deep sleep wakeup
+  delay(SLEEP_DURATION_SEC * 1000);
 }
